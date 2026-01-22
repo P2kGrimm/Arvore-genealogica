@@ -1,0 +1,182 @@
+<!-- file: web/index.html -->
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Árvore Genealógica de Passarinhos</title>
+
+    <link rel="stylesheet" href="./style.css" />
+
+    <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  </head>
+
+  <body>
+    <header class="cabecalho">
+      <div class="cabecalho__titulo">
+        <h1>Árvore Genealógica (Filhote → Ancestrais)</h1>
+        <p>
+          Escolha Pai e Mãe → gera filhotes (M/F) e mostra a linhagem.
+          Clique num card para editar.
+        </p>
+      </div>
+
+      <div class="controles">
+        <label class="campo">
+          <span>Espécie</span>
+          <select id="seletorEspecie"></select>
+        </label>
+
+        <div class="grupo-pais">
+          <label class="campo">
+            <span>Pai (Macho)</span>
+            <select id="seletorPai"></select>
+          </label>
+
+          <label class="campo">
+            <span>Mãe (Fêmea)</span>
+            <select id="seletorMae"></select>
+          </label>
+        </div>
+
+        <label class="campo">
+          <span>Nome base do filhote</span>
+          <input id="entradaNomeFilhote" type="text" placeholder="Ex.: Pedra 90" />
+        </label>
+
+        <label class="campo">
+          <span>Profundidade</span>
+          <input id="controleProfundidade" type="number" min="1" max="20" value="8" />
+        </label>
+
+        <label class="campo campo-checkbox">
+          <span>Ancestrais desconhecidos</span>
+          <label class="checkbox">
+            <input id="checkboxPreencherDesconhecidos" type="checkbox" checked />
+            <span>Preencher</span>
+          </label>
+        </label>
+
+        <!-- Desktop/Tablet: botões aqui (no mobile ficam ocultos e vão pra barra fixa) -->
+        <button id="botaoGerar" type="button">Gerar (Macho + Fêmea)</button>
+        <button id="botaoCentralizar" type="button">Centralizar</button>
+
+        <!-- Mobile: botão opcional no header (fica oculto no desktop) -->
+        <button id="botaoAlternarDetalhes" class="botao-detalhes-mobile" type="button" aria-expanded="false">
+          Detalhes
+        </button>
+      </div>
+    </header>
+
+    <main class="conteudo">
+      <div id="areaArvore" class="area-arvore"></div>
+
+      <!-- Overlay (mobile) -->
+      <div id="overlayDetalhes" class="overlay-detalhes" aria-hidden="true"></div>
+
+      <aside class="painel" id="painelDetalhes" aria-label="Painel de detalhes">
+        <div class="painel__topo">
+          <h2>Detalhes</h2>
+          <button id="botaoFecharDetalhes" class="botao-fechar-detalhes" type="button" aria-label="Fechar detalhes">
+            ✕
+          </button>
+        </div>
+
+        <div class="painel__acoes">
+          <button id="botaoEditar" type="button" disabled>Editar</button>
+          <button id="botaoSalvar" type="button" disabled>Salvar</button>
+          <button id="botaoCancelar" type="button" disabled>Cancelar</button>
+
+          <label class="campo" style="min-width: 170px;">
+            <span>Exportar</span>
+            <select id="seletorTipoExportacao">
+              <option value="json">JSON</option>
+              <option value="png">Imagem (PNG)</option>
+              <option value="xlsx">Excel (XLSX)</option>
+            </select>
+          </label>
+          <button id="botaoExportar" type="button">Exportar</button>
+
+          <button id="botaoReverterEdicoes" type="button">Reverter edições locais</button>
+        </div>
+
+        <div class="painel__conteudo" id="conteudoDetalhes">Clique em um card.</div>
+
+        <form id="formularioEdicao" class="formulario" style="display:none;">
+          <div class="linha">
+            <label class="campo">
+              <span>ID</span>
+              <input id="edicaoId" type="text" disabled />
+            </label>
+
+            <label class="campo">
+              <span>Sexo</span>
+              <select id="edicaoSexo">
+                <option value="U">N/I</option>
+                <option value="M">Macho</option>
+                <option value="F">Fêmea</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="campo">
+            <span>Nome</span>
+            <input id="edicaoNome" type="text" />
+          </label>
+
+          <div class="linha">
+            <label class="campo">
+              <span>Espécie</span>
+              <input id="edicaoEspecie" type="text" placeholder="Ex.: Coleiro" />
+            </label>
+
+            <label class="campo">
+              <span>Raça/Linha</span>
+              <input id="edicaoRaca" type="text" placeholder="Ex.: Linha Pedra" />
+            </label>
+          </div>
+
+          <div class="linha">
+            <label class="campo">
+              <span>Nascimento</span>
+              <input id="edicaoDataNascimento" type="date" />
+            </label>
+
+            <label class="campo">
+              <span>Tags (separadas por vírgula)</span>
+              <input id="edicaoTags" type="text" placeholder="leilao, matriz" />
+            </label>
+          </div>
+
+          <label class="campo">
+            <span>Leilão (JSON)</span>
+            <textarea id="edicaoLeilao" rows="3" placeholder='{"status":"ativo","preco":350}'></textarea>
+          </label>
+
+          <label class="campo">
+            <span>Notas</span>
+            <textarea id="edicaoNotas" rows="4"></textarea>
+          </label>
+
+          <p class="ajuda">
+            As edições ficam salvas no navegador (localStorage). Exportar baixa JSON/PNG/XLSX.
+          </p>
+        </form>
+      </aside>
+    </main>
+
+    <!-- Barra fixa (mobile) -->
+    <div id="barraAcoesMobile" class="barra-acoes-mobile" role="toolbar" aria-label="Ações rápidas">
+      <button id="botaoGerarMobile" type="button">Gerar</button>
+      <button id="botaoCentralizarMobile" type="button">Centralizar</button>
+      <button id="botaoDetalhesMobile" type="button" aria-expanded="false">Detalhes</button>
+    </div>
+
+    <footer class="rodape">
+      <small>Uso público (1 operador). Hospedado em GitHub Pages.</small>
+    </footer>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
