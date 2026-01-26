@@ -7,9 +7,13 @@ const CHAVE_LOCALSTORAGE = "edicoes_passaros_v1";
 const seletorEspecie = document.getElementById("seletorEspecie");
 const seletorPai = document.getElementById("seletorPai");
 const seletorMae = document.getElementById("seletorMae");
+const botaoEditarPai = document.getElementById("botaoEditarPai");
+const botaoEditarMae = document.getElementById("botaoEditarMae");
+
 const entradaNomeFilhote = document.getElementById("entradaNomeFilhote");
 const controleProfundidade = document.getElementById("controleProfundidade");
 const checkboxPreencherDesconhecidos = document.getElementById("checkboxPreencherDesconhecidos");
+
 const botaoGerar = document.getElementById("botaoGerar");
 const botaoCentralizar = document.getElementById("botaoCentralizar");
 
@@ -23,7 +27,6 @@ const botaoReverterEdicoes = document.getElementById("botaoReverterEdicoes");
 
 const seletorTipoExportacao = document.getElementById("seletorTipoExportacao");
 const botaoExportar = document.getElementById("botaoExportar");
-const botaoExportarJsonLegado = document.getElementById("botaoExportarJson");
 
 const formularioEdicao = document.getElementById("formularioEdicao");
 const edicaoId = document.getElementById("edicaoId");
@@ -43,6 +46,91 @@ const overlayDetalhes = document.getElementById("overlayDetalhes");
 const botaoGerarMobile = document.getElementById("botaoGerarMobile");
 const botaoCentralizarMobile = document.getElementById("botaoCentralizarMobile");
 const botaoDetalhesMobile = document.getElementById("botaoDetalhesMobile");
+const elementoBarraMobile = document.getElementById("barraAcoesMobile");
+
+/* ====== (B) medir layout real + (A) gaveta sem cobrir barra ====== */
+
+const elementoCabecalho = document.querySelector(".cabecalho");
+const elementoRodape = document.querySelector(".rodape");
+
+let layoutAtualizacaoAgendada = false;
+
+function medirAlturaElemento(elemento) {
+  if (!elemento) return 0;
+  const ret = elemento.getBoundingClientRect();
+  return Number.isFinite(ret.height) ? ret.height : 0;
+}
+
+function barraMobileEstaVisivel() {
+  if (!elementoBarraMobile) return false;
+  const estilo = window.getComputedStyle(elementoBarraMobile);
+  return estilo.display !== "none" && estilo.visibility !== "hidden" && estilo.opacity !== "0";
+}
+
+function atualizarVariaveisGavetaDetalhes() {
+  const root = document.documentElement;
+
+  const alturaViewport =
+    window.visualViewport && Number.isFinite(window.visualViewport.height)
+      ? window.visualViewport.height
+      : window.innerHeight;
+
+  const alturaBarra = barraMobileEstaVisivel() ? medirAlturaElemento(elementoBarraMobile) : 0;
+
+  const margemInferior = alturaBarra > 0 ? 12 : 0;
+  const margemSuperior = 16;
+
+  const bottomPx = Math.max(0, Math.ceil(alturaBarra + margemInferior));
+  const maxAlturaPx = Math.max(240, Math.floor(alturaViewport - bottomPx - margemSuperior));
+
+  root.style.setProperty("--gaveta-bottom", `${bottomPx}px`);
+  root.style.setProperty("--gaveta-max-altura", `${maxAlturaPx}px`);
+}
+
+function atualizarVariaveisLayout() {
+  const root = document.documentElement;
+
+  const alturaCabecalho = medirAlturaElemento(elementoCabecalho);
+  const alturaRodape = medirAlturaElemento(elementoRodape);
+  const alturaBarraMobile = barraMobileEstaVisivel() ? medirAlturaElemento(elementoBarraMobile) : 0;
+
+  root.style.setProperty("--altura-cabecalho", `${Math.ceil(alturaCabecalho)}px`);
+  root.style.setProperty("--altura-rodape", `${Math.ceil(alturaRodape)}px`);
+  root.style.setProperty("--altura-barra-mobile", `${Math.ceil(alturaBarraMobile)}px`);
+
+  atualizarVariaveisGavetaDetalhes();
+}
+
+function agendarAtualizacaoLayout() {
+  if (layoutAtualizacaoAgendada) return;
+  layoutAtualizacaoAgendada = true;
+
+  requestAnimationFrame(() => {
+    layoutAtualizacaoAgendada = false;
+    atualizarVariaveisLayout();
+  });
+}
+
+function registrarObservadoresDeLayout() {
+  agendarAtualizacaoLayout();
+
+  if (typeof ResizeObserver !== "undefined") {
+    const ro = new ResizeObserver(() => agendarAtualizacaoLayout());
+    if (elementoCabecalho) ro.observe(elementoCabecalho);
+    if (elementoRodape) ro.observe(elementoRodape);
+    if (elementoBarraMobile) ro.observe(elementoBarraMobile);
+  }
+
+  window.addEventListener("resize", () => agendarAtualizacaoLayout(), { passive: true });
+  window.addEventListener("orientationchange", () => agendarAtualizacaoLayout(), { passive: true });
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", () => agendarAtualizacaoLayout(), { passive: true });
+    window.visualViewport.addEventListener("scroll", () => agendarAtualizacaoLayout(), { passive: true });
+  }
+}
+
+/* ====== App ====== */
 
 const estado = {
   passarosPorId: new Map(),
@@ -163,6 +251,7 @@ async function carregarDados() {
 
   preencherEspecies();
   aplicarFiltroEspecie();
+  agendarAtualizacaoLayout();
 }
 
 function obterEspeciesUnicas() {
@@ -189,6 +278,7 @@ function preencherEspecies(especiePreferida = null) {
   }
 
   if (estado.especieSelecionada) seletorEspecie.value = estado.especieSelecionada;
+  agendarAtualizacaoLayout();
 }
 
 function candidatosPorEspecie() {
@@ -196,20 +286,32 @@ function candidatosPorEspecie() {
   return estado.listaPassaros.filter((p) => (especie ? p.especie === especie : true));
 }
 
+function setDetalhesAberto(abrir) {
+  const aberto = Boolean(abrir);
+  document.body.classList.toggle("detalhes-aberto", aberto);
+
+  if (overlayDetalhes) overlayDetalhes.setAttribute("aria-hidden", String(!aberto));
+  if (botaoAlternarDetalhes) botaoAlternarDetalhes.setAttribute("aria-expanded", String(aberto));
+  if (botaoDetalhesMobile) botaoDetalhesMobile.setAttribute("aria-expanded", String(aberto));
+
+  agendarAtualizacaoLayout();
+}
+
+function alternarDetalhes() {
+  setDetalhesAberto(!document.body.classList.contains("detalhes-aberto"));
+}
+
 function mostrarAvisoPaiMaeIncompleto() {
-  if (conteudoDetalhes) {
-    conteudoDetalhes.innerHTML =
-      "<div style='opacity:.85'>⚠️ Esta espécie não tem Macho e Mãe suficientes. " +
-      "Escolha outra espécie ou ajuste os registros.</div>";
-  }
+  if (!conteudoDetalhes) return;
+  conteudoDetalhes.innerHTML =
+    "<div style='opacity:.85'>⚠️ Esta espécie não tem Macho e Fêmea suficientes. " +
+    "Escolha outra espécie ou ajuste os registros.</div>";
 }
 
 function atualizarEstadoBotoesGerar() {
   const faltaPaiOuMae = !(estado.idPaiSelecionado && estado.idMaeSelecionada);
-
   if (botaoGerar) botaoGerar.disabled = faltaPaiOuMae;
   if (botaoGerarMobile) botaoGerarMobile.disabled = faltaPaiOuMae;
-
   if (faltaPaiOuMae) mostrarAvisoPaiMaeIncompleto();
 }
 
@@ -259,6 +361,7 @@ function preencherPaiMae() {
   }
 
   atualizarEstadoBotoesGerar();
+  agendarAtualizacaoLayout();
 }
 
 function aplicarFiltroEspecie() {
@@ -266,20 +369,47 @@ function aplicarFiltroEspecie() {
   limparSelecao();
 }
 
-function setDetalhesAberto(abrir) {
-  const aberto = Boolean(abrir);
+/* -------- Edição: abrir por ID (Pai/Mãe) -------- */
 
-  document.body.classList.toggle("detalhes-aberto", aberto);
+function criarNoFakeDoPassaro(idPassaro) {
+  const p = estado.passarosPorId.get(idPassaro);
+  if (!p) return null;
 
-  if (overlayDetalhes) overlayDetalhes.setAttribute("aria-hidden", String(!aberto));
-  if (botaoAlternarDetalhes) botaoAlternarDetalhes.setAttribute("aria-expanded", String(aberto));
-  if (botaoDetalhesMobile) botaoDetalhesMobile.setAttribute("aria-expanded", String(aberto));
+  return {
+    data: {
+      id: p.id,
+      nome: p.nome,
+      sexo: p.sexo,
+      especie: p.especie || null,
+      raca: p.raca || null,
+      data_nascimento: p.data_nascimento || null,
+      foto_url: p.foto_url || null,
+      tags: p.tags || [],
+      notas: p.notas || null,
+      leilao: p.leilao || null,
+      filhos: [],
+      colapsado: false,
+      oculto: false,
+      virtual: false,
+    },
+    parent: null,
+  };
 }
 
-function alternarDetalhes() {
-  const aberto = document.body.classList.contains("detalhes-aberto");
-  setDetalhesAberto(!aberto);
+function abrirEdicaoPorId(idPassaro) {
+  const noFake = criarNoFakeDoPassaro(idPassaro);
+  if (!noFake) {
+    alert("Não foi possível carregar este pássaro para edição.");
+    return;
+  }
+  selecionarNo(noFake);
+  abrirEdicao();
+  if (window.matchMedia && window.matchMedia("(max-width: 900px)").matches) {
+    setDetalhesAberto(true);
+  }
 }
+
+/* -------- Árvore: desconhecidos / montagem -------- */
 
 function criarNoDesconhecido(idPaiOuMae, sexo, profundidadeRestante) {
   const nome =
@@ -432,10 +562,7 @@ function inicializarSVG() {
     altura: Math.max(500, Math.floor(retangulo.height)),
   };
 
-  const svg = d3
-    .select(areaArvore)
-    .append("svg")
-    .attr("viewBox", `0 0 ${estado.dimensoes.largura} ${estado.dimensoes.altura}`);
+  const svg = d3.select(areaArvore).append("svg").attr("viewBox", `0 0 ${estado.dimensoes.largura} ${estado.dimensoes.altura}`);
 
   const grupoZoom = svg.append("g");
 
@@ -492,9 +619,7 @@ function centralizar() {
 
 function renderizarDetalhes(dados) {
   const linhas = [];
-  linhas.push(
-    `<div><strong>${escapeHtml(dados.nome)}</strong> <span style="opacity:.75">(${escapeHtml(dados.id)})</span></div>`
-  );
+  linhas.push(`<div><strong>${escapeHtml(dados.nome)}</strong> <span style="opacity:.75">(${escapeHtml(dados.id)})</span></div>`);
   linhas.push(`<div>Sexo: ${escapeHtml(textoSexo(dados.sexo))}</div>`);
   if (dados.especie) linhas.push(`<div>Espécie: ${escapeHtml(dados.especie)}</div>`);
   if (dados.raca) linhas.push(`<div>Raça/Linha: ${escapeHtml(dados.raca)}</div>`);
@@ -543,7 +668,7 @@ function selecionarNo(no) {
   if (botaoSalvar) botaoSalvar.disabled = true;
   if (botaoCancelar) botaoCancelar.disabled = true;
 
-  if (window.matchMedia && window.matchMedia("(max-width: 768px)").matches) {
+  if (window.matchMedia && window.matchMedia("(max-width: 900px)").matches) {
     setDetalhesAberto(true);
   }
 }
@@ -609,10 +734,7 @@ function salvarEdicao() {
     especie: especieEditada ? especieEditada : (atual.especie ?? null),
     raca: racaEditada ? racaEditada : (atual.raca ?? null),
     data_nascimento: (edicaoDataNascimento.value || "").trim() || null,
-    tags: (edicaoTags.value || "")
-      .split(",")
-      .map((t) => t.trim())
-      .filter(Boolean),
+    tags: (edicaoTags.value || "").split(",").map((t) => t.trim()).filter(Boolean),
     notas: (edicaoNotas.value || "").trim() || null,
     leilao,
   };
@@ -643,6 +765,31 @@ function reverterEdicoes() {
   alert("Edições locais removidas. Recarregue a página para voltar ao JSON original.");
 }
 
+/* -------- Parentesco (Pai/Mãe/Avós) -------- */
+
+function obterRotuloParentesco(noHierarquia) {
+  const p = noHierarquia?.parent;
+  if (!p?.data) return "";
+
+  const ehFilhote = p.data.id === "FILHOTE_VIRTUAL_M" || p.data.id === "FILHOTE_VIRTUAL_F";
+  if (ehFilhote) {
+    if (noHierarquia.data.sexo === "M") return "Pai";
+    if (noHierarquia.data.sexo === "F") return "Mãe";
+    return "Genitor(a)";
+  }
+
+  const pp = p.parent;
+  const pEhFilhote = pp?.data && (pp.data.id === "FILHOTE_VIRTUAL_M" || pp.data.id === "FILHOTE_VIRTUAL_F");
+  if (pEhFilhote) {
+    const lado = p.data.sexo === "M" ? "paterno" : p.data.sexo === "F" ? "materno" : "do genitor";
+    if (noHierarquia.data.sexo === "M") return `Avô ${lado}`;
+    if (noHierarquia.data.sexo === "F") return `Avó ${lado}`;
+    return `Avós ${lado}`;
+  }
+
+  return "";
+}
+
 /* -------- Desenho -------- */
 
 function desenhar(raizObjeto) {
@@ -662,10 +809,7 @@ function desenhar(raizObjeto) {
   const minYVisivel = d3.min(nosVisiveis, (d) => d.y) ?? 0;
   for (const n of nos) n.y -= minYVisivel;
 
-  const geradorLigacao = d3
-    .linkHorizontal()
-    .x((d) => d.y)
-    .y((d) => d.x);
+  const geradorLigacao = d3.linkHorizontal().x((d) => d.y).y((d) => d.x);
 
   const ligacoesVisiveis = ligacoes.filter((l) => !l.source.data.oculto && !l.target.data.oculto);
 
@@ -696,7 +840,7 @@ function desenhar(raizObjeto) {
     });
 
   const larguraCard = 220;
-  const alturaCard = 58;
+  const alturaCard = 72;
   const alturaFaixa = 10;
 
   grupoNos
@@ -719,19 +863,26 @@ function desenhar(raizObjeto) {
     .attr("rx", 12)
     .attr("ry", 12);
 
-  grupoNos.append("text").attr("x", 12).attr("y", -6).text((d) => d.data.nome);
+  grupoNos.append("text").attr("x", 12).attr("y", -14).text((d) => d.data.nome);
 
   grupoNos
     .append("text")
     .attr("class", "texto-secundario")
     .attr("x", 12)
-    .attr("y", 16)
+    .attr("y", 6)
     .text((d) => {
       const partes = [];
       if (d.data.raca) partes.push(d.data.raca);
       partes.push(d.data.id);
       return partes.join(" • ");
     });
+
+  grupoNos
+    .append("text")
+    .attr("class", "texto-parentesco")
+    .attr("x", 12)
+    .attr("y", 26)
+    .text((d) => obterRotuloParentesco(d));
 
   const nosComFilhos = grupoNos.filter((d) => (d.data.filhos?.length ?? 0) > 0);
 
@@ -757,11 +908,13 @@ function desenhar(raizObjeto) {
   ajustarZoomParaConteudo({ margem: 60, animacaoMs: 250 });
 }
 
+/* -------- Gerar -------- */
+
 function gerar() {
   estado.idPaiSelecionado = seletorPai.value || null;
   estado.idMaeSelecionada = seletorMae.value || null;
 
-  estado.profundidade = Math.min(20, Math.max(1, Number(controleProfundidade.value || 8)));
+  estado.profundidade = Math.min(20, Math.max(2, Number(controleProfundidade.value || 8)));
   estado.preencherDesconhecidos = Boolean(checkboxPreencherDesconhecidos.checked);
 
   atualizarEstadoBotoesGerar();
@@ -776,9 +929,10 @@ function gerar() {
 
   limparSelecao();
   desenhar(raiz);
+  agendarAtualizacaoLayout();
 }
 
-/* -------- Exportação -------- */
+/* -------- Exportações -------- */
 
 function exportarComoJson() {
   const objeto = { passaros: estado.listaPassaros.slice().sort(ordenarPorNome) };
@@ -923,6 +1077,16 @@ function registrarEventos() {
     gerar();
   });
 
+  botaoEditarPai?.addEventListener("click", () => {
+    const id = seletorPai?.value || estado.idPaiSelecionado;
+    if (id) abrirEdicaoPorId(id);
+  });
+
+  botaoEditarMae?.addEventListener("click", () => {
+    const id = seletorMae?.value || estado.idMaeSelecionada;
+    if (id) abrirEdicaoPorId(id);
+  });
+
   botaoGerar?.addEventListener("click", () => gerar());
   botaoCentralizar?.addEventListener("click", () => centralizar());
 
@@ -934,16 +1098,12 @@ function registrarEventos() {
   botaoSalvar?.addEventListener("click", () => salvarEdicao());
 
   botaoExportar?.addEventListener("click", () => exportar());
-  if (botaoExportarJsonLegado) botaoExportarJsonLegado.addEventListener("click", () => exportarComoJson());
-
   botaoReverterEdicoes?.addEventListener("click", () => reverterEdicoes());
 
-  // Mobile: barra fixa
   botaoGerarMobile?.addEventListener("click", () => gerar());
   botaoCentralizarMobile?.addEventListener("click", () => centralizar());
   botaoDetalhesMobile?.addEventListener("click", () => alternarDetalhes());
 
-  // Mobile: botão no header + fechar + overlay
   botaoAlternarDetalhes?.addEventListener("click", () => alternarDetalhes());
   botaoFecharDetalhes?.addEventListener("click", () => setDetalhesAberto(false));
   overlayDetalhes?.addEventListener("click", () => setDetalhesAberto(false));
@@ -953,14 +1113,18 @@ function registrarEventos() {
   });
 
   window.addEventListener("resize", () => {
+    agendarAtualizacaoLayout();
     if (estado.ultimaRaiz) desenhar(estado.ultimaRaiz);
   });
 }
+
+/* -------- Init -------- */
 
 (async function iniciar() {
   try {
     await carregarDados();
     registrarEventos();
+    registrarObservadoresDeLayout();
 
     estado.preencherDesconhecidos = Boolean(checkboxPreencherDesconhecidos.checked);
     estado.profundidade = Number(controleProfundidade.value || 8);

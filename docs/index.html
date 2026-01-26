@@ -18,7 +18,7 @@
         <h1>Árvore Genealógica (Filhote → Ancestrais)</h1>
         <p>
           Escolha Pai e Mãe → gera filhotes (M/F) e mostra a linhagem.
-          Clique num card para editar.
+          Clique em um card para ver detalhes e editar.
         </p>
       </div>
 
@@ -31,12 +31,22 @@
         <div class="grupo-pais">
           <label class="campo">
             <span>Pai (Macho)</span>
-            <select id="seletorPai"></select>
+            <div class="campo__linha">
+              <select id="seletorPai"></select>
+              <button id="botaoEditarPai" class="botao-pequeno" type="button" title="Editar nome/dados do Pai">
+                Editar
+              </button>
+            </div>
           </label>
 
           <label class="campo">
             <span>Mãe (Fêmea)</span>
-            <select id="seletorMae"></select>
+            <div class="campo__linha">
+              <select id="seletorMae"></select>
+              <button id="botaoEditarMae" class="botao-pequeno" type="button" title="Editar nome/dados da Mãe">
+                Editar
+              </button>
+            </div>
           </label>
         </div>
 
@@ -47,7 +57,7 @@
 
         <label class="campo">
           <span>Profundidade</span>
-          <input id="controleProfundidade" type="number" min="1" max="20" value="8" />
+          <input id="controleProfundidade" type="number" min="2" max="20" value="8" />
         </label>
 
         <label class="campo campo-checkbox">
@@ -58,11 +68,11 @@
           </label>
         </label>
 
-        <!-- Desktop/Tablet: botões aqui (no mobile ficam ocultos e vão pra barra fixa) -->
+        <!-- Desktop/Notebook: botões aqui (no mobile/tablet vão pra barra fixa) -->
         <button id="botaoGerar" type="button">Gerar (Macho + Fêmea)</button>
         <button id="botaoCentralizar" type="button">Centralizar</button>
 
-        <!-- Mobile: botão opcional no header (fica oculto no desktop) -->
+        <!-- Mobile/Tablet: atalho no header -->
         <button id="botaoAlternarDetalhes" class="botao-detalhes-mobile" type="button" aria-expanded="false">
           Detalhes
         </button>
@@ -72,7 +82,7 @@
     <main class="conteudo">
       <div id="areaArvore" class="area-arvore"></div>
 
-      <!-- Overlay (mobile) -->
+      <!-- Overlay (mobile/tablet) -->
       <div id="overlayDetalhes" class="overlay-detalhes" aria-hidden="true"></div>
 
       <aside class="painel" id="painelDetalhes" aria-label="Painel de detalhes">
@@ -166,7 +176,7 @@
       </aside>
     </main>
 
-    <!-- Barra fixa (mobile) -->
+    <!-- Barra fixa (mobile/tablet) -->
     <div id="barraAcoesMobile" class="barra-acoes-mobile" role="toolbar" aria-label="Ações rápidas">
       <button id="botaoGerarMobile" type="button">Gerar</button>
       <button id="botaoCentralizarMobile" type="button">Centralizar</button>
